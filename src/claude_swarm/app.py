@@ -12,7 +12,7 @@ from claude_swarm.widgets.context_menu import ContextMenu
 from claude_swarm.widgets.transfer_dialog import TransferDialog
 
 ANIMATION_FPS = 4
-SCAN_INTERVAL = 5
+SCAN_INTERVAL = 2
 GLITCH_DURATION = 0.2
 
 STATE_RGB = {
@@ -87,6 +87,12 @@ class ClaudeSwarmApp(App):
     async def _do_scan(self) -> None:
         if not self.bridge:
             return
+        try:
+            # Refresh the app state to get current sessions
+            import iterm2
+            self.bridge.app = await iterm2.async_get_app(self.bridge.connection)
+        except Exception:
+            return
         sessions = await self.bridge.scan_sessions()
         seen = set()
         for info in sessions:
@@ -102,7 +108,6 @@ class ClaudeSwarmApp(App):
                     name=name,
                     project=project,
                 )
-                await self.bridge.set_badge(info.session, "")
             agent = self.agents[info.session_id]
             buffer = await self.bridge.read_buffer(info.session)
             old_state = agent.state
@@ -119,12 +124,14 @@ class ClaudeSwarmApp(App):
             if agent.state != old_state:
                 self._trigger_glitch(agent.session_id)
 
+        # Remove dead agents and return their names to the pool
         for sid in list(self.agents):
             if sid not in seen:
-                old_state = self.agents[sid].state
-                self.agents[sid].state = AgentState.STOPPED
-                if old_state != AgentState.STOPPED:
-                    self._trigger_glitch(sid)
+                dead = self.agents.pop(sid)
+                self.name_pool.release(dead.name)
+                self._prev_buffers.pop(sid, None)
+                if sid in self.query_one(AgentList)._characters:
+                    del self.query_one(AgentList)._characters[sid]
 
         self.query_one(AgentList).set_agents(list(self.agents.values()))
 

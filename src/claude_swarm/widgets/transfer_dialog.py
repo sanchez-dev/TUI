@@ -4,11 +4,11 @@ from rich.text import Text
 from claude_swarm.models import Agent
 
 class TransferDialog(Widget):
-    """Transfer mode selection: auto, manual, both."""
+    """Two-step transfer: request summary from agent, then send it."""
 
     DEFAULT_CSS = """
     TransferDialog {
-        width: 45;
+        width: 40;
         height: auto;
         layer: overlay;
         padding: 1;
@@ -23,9 +23,8 @@ class TransferDialog(Widget):
             self.target = target
 
     MODES = [
-        ("auto", "[a] Auto-summary", "AI-generated briefing of recent activity"),
-        ("manual", "[m] Manual selection", "Select text from agent's terminal output"),
-        ("both", "[b] Both", "Auto-summary + your manual additions"),
+        ("request", "[1] Request summary", "Ask agent to write a summary"),
+        ("send", "[2] Send summary", "Send ---summary--- to target"),
     ]
 
     def __init__(self, source: Agent, target: Agent, **kwargs) -> None:
@@ -36,10 +35,10 @@ class TransferDialog(Widget):
 
     def render(self) -> Text:
         text = Text()
-        text.append(f"Transfer: {self.source.name} → {self.target.name}\n\n", style="bold")
+        text.append(f"{self.source.name} → {self.target.name}\n\n", style="bold")
         for i, (key, label, desc) in enumerate(self.MODES):
             prefix = "▸ " if i == self.selected_idx else "  "
-            style = "bold green" if i == self.selected_idx else "dim"
+            style = "bold #3fb950" if i == self.selected_idx else "dim"
             text.append(f"{prefix}{label}\n", style=style)
             text.append(f"    {desc}\n", style="dim")
         text.append("\n[esc] Cancel", style="dim")

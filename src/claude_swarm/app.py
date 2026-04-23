@@ -231,7 +231,7 @@ class ClaudeSwarmApp(App):
             pass
 
     async def on_transfer_dialog_mode_selected(self, event: TransferDialog.ModeSelected) -> None:
-        if not self.bridge or not self.context_engine:
+        if not self.bridge:
             return
         source_session = None
         target_session = None
@@ -240,13 +240,38 @@ class ClaudeSwarmApp(App):
                 source_session = info.session
             if info.session_id == event.target.session_id:
                 target_session = info.session
-        if not source_session or not target_session:
-            return
-        buffer = await self.bridge.read_buffer(source_session)
-        payload = await self.context_engine.transfer(
-            event.source.name, buffer, event.mode
-        )
-        await self.bridge.send_text(target_session, payload + "\n")
+
+        if event.mode == "request":
+            if not source_session:
+                return
+            prompt = (
+                "Give me a summary of what you've done so far. "
+                "Wrap it between ---summary--- at the start and ---summary--- at the end.\n"
+            )
+            await self.bridge.send_text(source_session, prompt)
+            self.notify(f"Requested summary from {event.source.name}", timeout=3)
+
+        elif event.mode == "send":
+            if not source_session or not target_session:
+                return
+            buffer = await self.bridge.read_buffer(source_session)
+            # Extract content between ---summary--- markers
+            marker = "---summary---"
+            parts = buffer.split(marker)
+            if len(parts) >= 3:
+                summary = parts[-2].strip()
+                payload = (
+                    f"--- context from {event.source.name} ---\n"
+                    f"{summary}\n"
+                    f"--- end context ---\n"
+                )
+                await self.bridge.send_text(target_session, payload)
+                self.notify(f"Sent to {event.target.name}", timeout=3)
+            else:
+                self.notify(
+                    f"No ---summary--- found in {event.source.name}",
+                    severity="warning", timeout=4,
+                )
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         if self._editing_role_agent:

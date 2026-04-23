@@ -91,6 +91,7 @@ class ITermBridge:
         try:
             from iterm2 import LocalWriteOnlyProfile, Color
             profile = LocalWriteOnlyProfile()
+            profile.set_use_tab_color(True)
             profile.set_tab_color(Color(r, g, b))
             await session.async_set_profile_properties(profile)
         except Exception:

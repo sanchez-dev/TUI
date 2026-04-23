@@ -11,7 +11,7 @@ class AgentList(Widget):
     DEFAULT_CSS = """
     AgentList {
         width: 100%;
-        max-width: 50;
+        max-width: 38;
         height: 100%;
     }
     """
@@ -57,27 +57,32 @@ class AgentList(Widget):
             else:
                 face = "(•_•)"
 
-            sel_marker = "▸ " if is_selected else "  "
-            line = Text()
-            line.append(sel_marker)
-            line.append(f"{spinner} ", style=color)
-            line.append(f"{agent.name}", style=f"bold {color}")
-            line.append(f"  {agent.project}", style="dim")
+            sel = "▸" if is_selected else " "
+
+            # Line 1: face
+            l1 = Text()
+            l1.append(f"{sel} {spinner} {face}", style=color)
+            text.append_text(l1)
+            text.append("\n")
+
+            # Line 2: name
+            l2 = Text()
+            l2.append(f"  {agent.name}", style=f"bold {color}")
+            text.append_text(l2)
+            text.append("\n")
+
+            # Line 3: project + role + task
+            l3 = Text()
+            l3.append(f"  {agent.project}", style="dim")
             if agent.role:
-                line.append(f" {agent.role}", style="#d2a8ff")
-            text.append_text(line)
-            text.append("\n")
-
+                l3.append(f" {agent.role}", style="#d2a8ff")
             task = agent.display_task
-            line2 = Text()
-            line2.append(f"  {face}", style=color)
-            line2.append("  ☖", style=color)
             if task:
-                line2.append(f" {task}", style="dim italic")
-            text.append_text(line2)
+                l3.append(f" {task}", style="dim italic")
+            text.append_text(l3)
             text.append("\n")
 
-            text.append("────────────────────────────────\n", style="dim")
+            text.append("──────────────────────────\n", style="dim")
 
         text.append("q·quit f·focus c·ctx r·ref", style="dim")
         return text

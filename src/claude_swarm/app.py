@@ -97,7 +97,7 @@ class ClaudeSwarmApp(App):
                     name=name,
                     project=project,
                 )
-                await self.bridge.set_badge(info.session, name)
+                await self.bridge.set_badge(info.session, "")
             agent = self.agents[info.session_id]
             buffer = await self.bridge.read_buffer(info.session)
             old_state = agent.state

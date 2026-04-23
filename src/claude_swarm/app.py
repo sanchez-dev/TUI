@@ -11,9 +11,9 @@ from claude_swarm.widgets.agent_list import AgentList
 from claude_swarm.widgets.context_menu import ContextMenu
 from claude_swarm.widgets.transfer_dialog import TransferDialog
 
-ANIMATION_FPS = 1
+ANIMATION_FPS = 4
 SCAN_INTERVAL = 2
-GLITCH_DURATION = 0.2
+GLITCH_DURATION = 1.0
 
 STATE_RGB = {
     AgentState.ACTIVE: (74, 222, 128),

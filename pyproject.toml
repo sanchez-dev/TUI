@@ -1,0 +1,24 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "claude-swarm"
+version = "0.1.0"
+description = "TUI control panel for multiple Claude Code agents in iTerm2"
+requires-python = ">=3.12"
+dependencies = [
+    "textual>=0.85.0",
+    "iterm2>=2.7",
+    "anthropic>=0.40.0",
+]
+
+[project.scripts]
+claude-swarm = "claude_swarm.__main__:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]

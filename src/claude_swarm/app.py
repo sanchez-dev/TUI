@@ -52,6 +52,7 @@ class ClaudeSwarmApp(App):
         self._animation_timer: Timer | None = None
         self._scan_timer: Timer | None = None
         self._glitch_timers: dict[str, Timer] = {}
+        self._prev_buffers: dict[str, str] = {}
 
         api_key = os.environ.get("ANTHROPIC_API_KEY", "")
         if api_key:
@@ -102,8 +103,11 @@ class ClaudeSwarmApp(App):
             old_state = agent.state
             agent.task = self.bridge.extract_task(buffer) or agent.task
             has_error = self.bridge.check_errors(buffer)
+            prev = self._prev_buffers.get(info.session_id, "")
+            is_outputting = buffer != prev and len(buffer) > 0
+            self._prev_buffers[info.session_id] = buffer
             agent.state = self.bridge.detect_state(
-                is_outputting=False,
+                is_outputting=is_outputting,
                 has_error=has_error,
                 is_running=True,
             )

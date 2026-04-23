@@ -72,6 +72,11 @@ class ClaudeSwarmApp(App):
             connection = await iterm2.Connection.async_create()
             app = await iterm2.async_get_app(connection)
             self.bridge = ITermBridge(connection, app)
+            # Clean badges from all sessions
+            for window in app.windows:
+                for tab in window.tabs:
+                    for session in tab.sessions:
+                        await self.bridge.set_badge(session, "")
             await self._do_scan()
         except Exception as e:
             self.notify(f"iTerm2 API: {e}", severity="warning", timeout=5)

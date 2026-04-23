@@ -2,6 +2,7 @@ import os
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.timer import Timer
+from textual.widgets import Input
 from claude_swarm.models import Agent, AgentState
 from claude_swarm.animator import Animator
 from claude_swarm.names import NamePool, AGENT_COLORS
@@ -53,6 +54,7 @@ class ClaudeSwarmApp(App):
         self._scan_timer: Timer | None = None
         self._glitch_timers: dict[str, Timer] = {}
         self._prev_buffers: dict[str, str] = {}
+        self._editing_role_agent: Agent | None = None
 
         api_key = os.environ.get("ANTHROPIC_API_KEY", "")
         if api_key:
@@ -214,7 +216,17 @@ class ClaudeSwarmApp(App):
         elif event.action == "focus" and self.bridge:
             pass
         elif event.action == "role":
-            pass
+            self._editing_role_agent = event.agent
+            role_input = Input(
+                placeholder="Role (e.g. frontend, tests, devops)",
+                value=event.agent.role or "",
+                id="role-input",
+            )
+            role_input.styles.width = 38
+            role_input.styles.layer = "overlay"  # type: ignore
+            self.mount(role_input)
+            self._overlay = role_input
+            role_input.focus()
         elif event.action == "summary":
             pass
 
@@ -235,6 +247,14 @@ class ClaudeSwarmApp(App):
             event.source.name, buffer, event.mode
         )
         await self.bridge.send_text(target_session, payload + "\n")
+
+    def on_input_submitted(self, event: Input.Submitted) -> None:
+        if self._editing_role_agent:
+            role = event.value.strip()
+            self._editing_role_agent.role = role if role else None
+            self._editing_role_agent = None
+        event.input.remove()
+        self._overlay = None
 
     def action_focus_agent(self) -> None:
         agent = self.query_one(AgentList).get_selected()

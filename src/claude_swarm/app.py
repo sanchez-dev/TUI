@@ -113,8 +113,6 @@ class ClaudeSwarmApp(App):
             )
             if agent.state != old_state:
                 self._trigger_glitch(agent.session_id)
-            r, g, b = STATE_RGB[agent.state]
-            await self.bridge.set_tab_color(info.session, r, g, b)
 
         for sid in list(self.agents):
             if sid not in seen:

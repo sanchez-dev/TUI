@@ -11,6 +11,18 @@ HACKERS_NAMES = [
     "Blade",
 ]
 
+# Unique color per agent — used in TUI only
+AGENT_COLORS = {
+    "Crash Override": "#58a6ff",
+    "Acid Burn": "#3fb950",
+    "Cereal Killer": "#d2a8ff",
+    "Lord Nikon": "#f0883e",
+    "Phantom Phreak": "#39d2c0",
+    "The Plague": "#f85149",
+    "Razor": "#fbbf24",
+    "Blade": "#f472b6",
+}
+
 
 class NamePool:
     def __init__(self) -> None:

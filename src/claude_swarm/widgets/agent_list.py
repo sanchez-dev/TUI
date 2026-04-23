@@ -3,6 +3,7 @@ from textual.message import Message
 from rich.text import Text
 from claude_swarm.models import Agent
 from claude_swarm.animator import Animator
+from claude_swarm.names import AGENT_COLORS
 from claude_swarm.widgets.ascii_character import AsciiCharacter
 
 class AgentList(Widget):
@@ -46,7 +47,8 @@ class AgentList(Widget):
 
         for i, agent in enumerate(self.agents):
             is_selected = i == self.selected_idx
-            color = agent.color
+            state_color = agent.color
+            name_color = AGENT_COLORS.get(agent.name, state_color)
 
             spinner = self.animator.advance(agent.session_id, agent.state, "spinner")
 
@@ -59,15 +61,15 @@ class AgentList(Widget):
 
             sel = "▸" if is_selected else " "
 
-            # Line 1: face
+            # Line 1: face (state color)
             l1 = Text()
-            l1.append(f"{sel} {spinner} {face}", style=color)
+            l1.append(f"{sel} {spinner} {face}", style=state_color)
             text.append_text(l1)
             text.append("\n")
 
-            # Line 2: name
+            # Line 2: name (unique agent color)
             l2 = Text()
-            l2.append(f"  {agent.name}", style=f"bold {color}")
+            l2.append(f"  {agent.name}", style=f"bold {name_color}")
             text.append_text(l2)
             text.append("\n")
 

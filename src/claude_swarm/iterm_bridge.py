@@ -81,6 +81,8 @@ class ITermBridge:
             from iterm2 import LocalWriteOnlyProfile
             profile = LocalWriteOnlyProfile()
             profile.set_badge_text(text)
+            profile.set_badge_max_width(0.15)
+            profile.set_badge_max_height(0.1)
             await session.async_set_profile_properties(profile)
         except Exception:
             pass

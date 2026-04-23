@@ -11,16 +11,16 @@ HACKERS_NAMES = [
     "Blade",
 ]
 
-# Unique color per agent — used in TUI only
+# Unique color per agent — used in TUI and iTerm tab colors
 AGENT_COLORS = {
-    "Crash Override": "#58a6ff",
-    "Acid Burn": "#3fb950",
-    "Cereal Killer": "#d2a8ff",
-    "Lord Nikon": "#f0883e",
-    "Phantom Phreak": "#39d2c0",
-    "The Plague": "#f85149",
-    "Razor": "#fbbf24",
-    "Blade": "#f472b6",
+    "Crash Override": "#4527a0",
+    "Acid Burn": "#008080",
+    "Cereal Killer": "#4169e1",
+    "Lord Nikon": "#006b3c",
+    "Phantom Phreak": "#d35400",
+    "The Plague": "#f39c12",
+    "Razor": "#707b7c",
+    "Blade": "#a0522d",
 }
 
 

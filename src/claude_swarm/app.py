@@ -4,7 +4,7 @@ from textual.binding import Binding
 from textual.timer import Timer
 from claude_swarm.models import Agent, AgentState
 from claude_swarm.animator import Animator
-from claude_swarm.names import NamePool
+from claude_swarm.names import NamePool, AGENT_COLORS
 from claude_swarm.iterm_bridge import ITermBridge
 from claude_swarm.context_engine import ContextEngine
 from claude_swarm.widgets.agent_list import AgentList
@@ -112,6 +112,12 @@ class ClaudeSwarmApp(App):
                     name=name,
                     project=project,
                 )
+                # Set tab color to agent's unique color
+                hex_color = AGENT_COLORS.get(name, "#707b7c")
+                r = int(hex_color[1:3], 16)
+                g = int(hex_color[3:5], 16)
+                b = int(hex_color[5:7], 16)
+                await self.bridge.set_tab_color(info.session, r, g, b)
             agent = self.agents[info.session_id]
             buffer = await self.bridge.read_buffer(info.session)
             old_state = agent.state

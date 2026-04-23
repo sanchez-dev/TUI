@@ -35,7 +35,7 @@ class AgentRow(Widget):
         line1.append(f"{a.name}", style=f"bold {color}")
         line1.append(f"   {a.project}", style="dim")
         if a.role:
-            line1.append(f"  {a.role}", style="purple")
+            line1.append(f"  {a.role}", style="#d2a8ff")
 
         task = a.display_task
         line2 = Text()

@@ -10,10 +10,10 @@ class AgentState(Enum):
 
 
 STATE_COLORS = {
-    AgentState.ACTIVE: "green",
-    AgentState.IDLE: "orange",
-    AgentState.BLOCKED: "red",
-    AgentState.STOPPED: "grey",
+    AgentState.ACTIVE: "#3fb950",
+    AgentState.IDLE: "#f0883e",
+    AgentState.BLOCKED: "#f85149",
+    AgentState.STOPPED: "#484f58",
 }
 
 MAX_TASK_LENGTH = 80

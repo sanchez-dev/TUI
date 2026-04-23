@@ -63,7 +63,7 @@ class AgentList(Widget):
             line.append(f"{agent.name}", style=f"bold {color}")
             line.append(f"   {agent.project}", style="dim")
             if agent.role:
-                line.append(f"  {agent.role}", style="purple")
+                line.append(f"  {agent.role}", style="#d2a8ff")
             padding = max(1, 40 - len(line.plain))
             line.append(" " * padding)
             line.append(f"{face}", style=color)

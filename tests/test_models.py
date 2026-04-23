@@ -27,10 +27,10 @@ def test_agent_task_truncation():
 def test_agent_color():
     agent = Agent(session_id="s1", name="Crash Override", project="x")
     agent.state = AgentState.ACTIVE
-    assert agent.color == "green"
+    assert agent.color == "#3fb950"
     agent.state = AgentState.IDLE
-    assert agent.color == "orange"
+    assert agent.color == "#f0883e"
     agent.state = AgentState.BLOCKED
-    assert agent.color == "red"
+    assert agent.color == "#f85149"
     agent.state = AgentState.STOPPED
-    assert agent.color == "grey"
+    assert agent.color == "#484f58"

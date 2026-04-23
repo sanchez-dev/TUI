@@ -23,7 +23,7 @@ BODY_FRAMES = {
 }
 
 GLITCH_EYES = list("•°×!?#@*%&=~")
-GLITCH_COLORS = ["green", "red", "orange", "blue", "purple", "cyan", "yellow", "magenta"]
+GLITCH_COLORS = ["#3fb950", "#f85149", "#f0883e", "#58a6ff", "#d2a8ff", "#39d2c0", "#fbbf24", "#f472b6"]
 
 
 class Animator:

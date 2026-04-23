@@ -114,12 +114,8 @@ class ClaudeSwarmApp(App):
                     name=name,
                     project=project,
                 )
-                # Set tab color to agent's unique color
-                hex_color = AGENT_COLORS.get(name, "#707b7c")
-                r = int(hex_color[1:3], 16)
-                g = int(hex_color[3:5], 16)
-                b = int(hex_color[5:7], 16)
-                await self.bridge.set_tab_color(info.session, r, g, b)
+                # Set tab title with agent name
+                await self.bridge.set_tab_title(info.session, f"--[{name}]--")
             agent = self.agents[info.session_id]
             buffer = await self.bridge.read_buffer(info.session)
             old_state = agent.state
@@ -277,9 +273,24 @@ class ClaudeSwarmApp(App):
         if self._editing_role_agent:
             role = event.value.strip()
             self._editing_role_agent.role = role if role else None
+            # Update tab title with role
+            agent = self._editing_role_agent
+            if role:
+                title = f"--[{agent.name} · {role}]--"
+            else:
+                title = f"--[{agent.name}]--"
+            self.run_worker(self._update_tab_title(agent.session_id, title))
             self._editing_role_agent = None
         event.input.remove()
         self._overlay = None
+
+    async def _update_tab_title(self, session_id: str, title: str) -> None:
+        if not self.bridge:
+            return
+        for info in await self.bridge.scan_sessions():
+            if info.session_id == session_id:
+                await self.bridge.set_tab_title(info.session, title)
+                break
 
     def action_focus_agent(self) -> None:
         agent = self.query_one(AgentList).get_selected()

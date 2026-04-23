@@ -87,6 +87,17 @@ class ITermBridge:
         except Exception:
             pass
 
+    async def set_tab_title(self, session, title: str) -> None:
+        try:
+            from iterm2 import LocalWriteOnlyProfile
+            profile = LocalWriteOnlyProfile()
+            profile.set_use_custom_window_title(False)
+            profile.set_custom_window_title("")
+            await session.async_set_profile_properties(profile)
+            await session.async_set_name(title)
+        except Exception:
+            pass
+
     async def set_tab_color(self, session, r: int, g: int, b: int) -> None:
         try:
             from iterm2 import LocalWriteOnlyProfile, Color

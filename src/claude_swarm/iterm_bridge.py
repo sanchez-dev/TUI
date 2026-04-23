@@ -1,0 +1,108 @@
+import re
+from dataclasses import dataclass
+from claude_swarm.models import Agent, AgentState
+
+ERROR_PATTERNS = [
+    r"error:",
+    r"Error:",
+    r"FAILED",
+    r"exception",
+    r"traceback",
+    r"Permission denied",
+]
+
+@dataclass
+class SessionInfo:
+    session_id: str
+    session: object  # iterm2.Session
+
+class ITermBridge:
+    def __init__(self, connection, app) -> None:
+        self.connection = connection
+        self.app = app
+
+    async def _is_claude_session(self, session) -> bool:
+        try:
+            name = session.name or ""
+            return "claude" in name.lower()
+        except Exception:
+            return False
+
+    async def scan_sessions(self) -> list[SessionInfo]:
+        results = []
+        for window in self.app.windows:
+            for tab in window.tabs:
+                for session in tab.sessions:
+                    if await self._is_claude_session(session):
+                        results.append(SessionInfo(
+                            session_id=session.session_id,
+                            session=session,
+                        ))
+        return results
+
+    def extract_project(self, buffer_text: str) -> str:
+        patterns = [
+            r"~/Projects/(\S+)",
+            r"~/(\S+)",
+            r"/Users/\w+/Projects/(\S+)",
+            r"/Users/\w+/(\S+)",
+        ]
+        for pattern in patterns:
+            match = re.search(pattern, buffer_text)
+            if match:
+                return match.group(1).rstrip("/%")
+        return "unknown"
+
+    def extract_task(self, buffer_text: str) -> str:
+        lines = buffer_text.strip().split("\n")
+        for line in reversed(lines):
+            line = line.strip()
+            if line.startswith(">") or line.startswith("$"):
+                return line.lstrip(">$").strip()
+        return ""
+
+    def detect_state(self, is_outputting: bool, has_error: bool, is_running: bool) -> AgentState:
+        if not is_running:
+            return AgentState.STOPPED
+        if has_error:
+            return AgentState.BLOCKED
+        if is_outputting:
+            return AgentState.ACTIVE
+        return AgentState.IDLE
+
+    def check_errors(self, buffer_text: str) -> bool:
+        for pattern in ERROR_PATTERNS:
+            if re.search(pattern, buffer_text):
+                return True
+        return False
+
+    async def set_badge(self, session, text: str) -> None:
+        try:
+            from iterm2 import LocalWriteOnlyProfile
+            profile = LocalWriteOnlyProfile()
+            profile.set_badge_text(text)
+            await session.async_set_profile_properties(profile)
+        except Exception:
+            pass
+
+    async def set_tab_color(self, session, r: int, g: int, b: int) -> None:
+        try:
+            from iterm2 import LocalWriteOnlyProfile, Color
+            profile = LocalWriteOnlyProfile()
+            profile.set_tab_color(Color(r, g, b))
+            await session.async_set_profile_properties(profile)
+        except Exception:
+            pass
+
+    async def send_text(self, session, text: str) -> None:
+        await session.async_send_text(text)
+
+    async def read_buffer(self, session, lines: int = 100) -> str:
+        try:
+            contents = await session.async_get_screen_contents()
+            result = []
+            for i in range(contents.number_of_lines):
+                result.append(contents.line(i).string)
+            return "\n".join(result)
+        except Exception:
+            return ""

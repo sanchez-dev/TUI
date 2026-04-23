@@ -43,7 +43,7 @@ class ClaudeSwarmApp(App):
 
     def __init__(self) -> None:
         super().__init__()
-        self.animator = Animator()
+        self._anim = Animator()
         self.name_pool = NamePool()
         self.agents: dict[str, Agent] = {}
         self.bridge: ITermBridge | None = None
@@ -58,7 +58,7 @@ class ClaudeSwarmApp(App):
             self.context_engine = ContextEngine(api_key)
 
     def compose(self) -> ComposeResult:
-        yield AgentList(self.animator)
+        yield AgentList(self._anim)
 
     def on_mount(self) -> None:
         self._animation_timer = self.set_interval(1 / ANIMATION_FPS, self._tick_animation)

@@ -11,6 +11,19 @@ ERROR_PATTERNS = [
     r"Permission denied",
 ]
 
+PERMISSION_PATTERNS = [
+    r"Allow\?",
+    r"allow\?",
+    r"\(y/n\)",
+    r"\(Y/n\)",
+    r"Do you want to proceed",
+    r"Press Enter to confirm",
+    r"approve",
+    r"Allow once",
+    r"Allow always",
+    r"Deny",
+]
+
 @dataclass
 class SessionInfo:
     session_id: str
@@ -61,10 +74,12 @@ class ITermBridge:
                 return line.lstrip(">$").strip()
         return ""
 
-    def detect_state(self, is_outputting: bool, has_error: bool, is_running: bool) -> AgentState:
+    def detect_state(
+        self, is_outputting: bool, has_error: bool, is_running: bool, needs_permission: bool
+    ) -> AgentState:
         if not is_running:
             return AgentState.STOPPED
-        if has_error:
+        if needs_permission or has_error:
             return AgentState.BLOCKED
         if is_outputting:
             return AgentState.ACTIVE
@@ -73,6 +88,14 @@ class ITermBridge:
     def check_errors(self, buffer_text: str) -> bool:
         for pattern in ERROR_PATTERNS:
             if re.search(pattern, buffer_text):
+                return True
+        return False
+
+    def check_needs_permission(self, buffer_text: str) -> bool:
+        """Check if agent is waiting for user permission."""
+        last_lines = "\n".join(buffer_text.strip().split("\n")[-15:])
+        for pattern in PERMISSION_PATTERNS:
+            if re.search(pattern, last_lines, re.IGNORECASE):
                 return True
         return False
 

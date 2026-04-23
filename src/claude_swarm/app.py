@@ -122,6 +122,7 @@ class ClaudeSwarmApp(App):
             old_state = agent.state
             agent.task = self.bridge.extract_task(buffer) or agent.task
             has_error = self.bridge.check_errors(buffer)
+            needs_permission = self.bridge.check_needs_permission(buffer)
             prev = self._prev_buffers.get(info.session_id, "")
             is_outputting = buffer != prev and len(buffer) > 0
             self._prev_buffers[info.session_id] = buffer
@@ -129,9 +130,16 @@ class ClaudeSwarmApp(App):
                 is_outputting=is_outputting,
                 has_error=has_error,
                 is_running=True,
+                needs_permission=needs_permission,
             )
             if agent.state != old_state:
                 self._trigger_glitch(agent.session_id)
+                if needs_permission:
+                    self.bell()
+                    self.notify(
+                        f"{agent.name} needs permission!",
+                        severity="warning", timeout=5,
+                    )
 
         # Remove dead agents and return their names to the pool
         for sid in list(self.agents):

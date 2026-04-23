@@ -108,6 +108,15 @@ class ITermBridge:
         except Exception:
             pass
 
+    async def clear_tab_color(self, session) -> None:
+        try:
+            from iterm2 import LocalWriteOnlyProfile
+            profile = LocalWriteOnlyProfile()
+            profile.set_use_tab_color(False)
+            await session.async_set_profile_properties(profile)
+        except Exception:
+            pass
+
     async def send_text(self, session, text: str) -> None:
         await session.async_send_text(text)
 

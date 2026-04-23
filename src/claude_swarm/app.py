@@ -1,5 +1,4 @@
 import os
-import subprocess
 from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.timer import Timer
@@ -66,25 +65,10 @@ class ClaudeSwarmApp(App):
         self._animation_timer = self.set_interval(1 / ANIMATION_FPS, self._tick_animation)
         self._scan_timer = self.set_interval(SCAN_INTERVAL, self._request_scan)
         self.run_worker(self._initial_scan())
-        self._set_always_on_top()
-
-    def _set_always_on_top(self) -> None:
-        """Make the current iTerm window float above all others."""
-        try:
-            subprocess.Popen(
-                ["osascript", "-e",
-                 'tell application "System Events" to set frontmost of process "iTerm2" to true'],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            # Use iTerm's built-in "Keep window on top" via menu
-            subprocess.Popen(
-                ["osascript", "-e",
-                 'tell application "System Events" to tell process "iTerm2" '
-                 'to click menu item "Keep Window on Top" of menu "Window" of menu bar 1'],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-        except Exception:
-            pass
+        self.notify(
+            "Tip: Set this as a Hotkey Window in iTerm for always-on-top",
+            timeout=4,
+        )
 
     async def _initial_scan(self) -> None:
         try:

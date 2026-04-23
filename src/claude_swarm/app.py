@@ -1,0 +1,232 @@
+import os
+from textual.app import App, ComposeResult
+from textual.binding import Binding
+from textual.timer import Timer
+from claude_swarm.models import Agent, AgentState
+from claude_swarm.animator import Animator
+from claude_swarm.names import NamePool
+from claude_swarm.iterm_bridge import ITermBridge
+from claude_swarm.context_engine import ContextEngine
+from claude_swarm.widgets.agent_list import AgentList
+from claude_swarm.widgets.context_menu import ContextMenu
+from claude_swarm.widgets.transfer_dialog import TransferDialog
+
+ANIMATION_FPS = 4
+SCAN_INTERVAL = 5
+GLITCH_DURATION = 0.2
+
+STATE_RGB = {
+    AgentState.ACTIVE: (74, 222, 128),
+    AgentState.IDLE: (251, 191, 36),
+    AgentState.BLOCKED: (248, 113, 113),
+    AgentState.STOPPED: (107, 114, 128),
+}
+
+class ClaudeSwarmApp(App):
+    CSS = """
+    Screen {
+        background: #0d1117;
+    }
+    """
+
+    BINDINGS = [
+        Binding("q", "quit", "Quit"),
+        Binding("up", "move_up", "Up"),
+        Binding("down", "move_down", "Down"),
+        Binding("enter", "open_menu", "Menu"),
+        Binding("escape", "close_overlay", "Back"),
+        Binding("f", "focus_agent", "Focus"),
+        Binding("c", "transfer_context", "Context"),
+        Binding("s", "view_summary", "Summary"),
+        Binding("r", "refresh", "Refresh"),
+    ]
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.animator = Animator()
+        self.name_pool = NamePool()
+        self.agents: dict[str, Agent] = {}
+        self.bridge: ITermBridge | None = None
+        self.context_engine: ContextEngine | None = None
+        self._overlay: ContextMenu | TransferDialog | None = None
+        self._animation_timer: Timer | None = None
+        self._scan_timer: Timer | None = None
+        self._glitch_timers: dict[str, Timer] = {}
+
+        api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+        if api_key:
+            self.context_engine = ContextEngine(api_key)
+
+    def compose(self) -> ComposeResult:
+        yield AgentList(self.animator)
+
+    def on_mount(self) -> None:
+        self._animation_timer = self.set_interval(1 / ANIMATION_FPS, self._tick_animation)
+        self._scan_timer = self.set_interval(SCAN_INTERVAL, self._scan_agents)
+        self.run_worker(self._initial_scan())
+
+    async def _initial_scan(self) -> None:
+        try:
+            import iterm2
+            connection = await iterm2.Connection.async_create()
+            app = await iterm2.async_get_app(connection)
+            self.bridge = ITermBridge(connection, app)
+            await self._scan_agents()
+        except Exception:
+            pass
+
+    async def _scan_agents(self) -> None:
+        if not self.bridge:
+            return
+        sessions = await self.bridge.scan_sessions()
+        seen = set()
+        for info in sessions:
+            seen.add(info.session_id)
+            if info.session_id not in self.agents:
+                name = self.name_pool.take()
+                if not name:
+                    continue
+                buffer = await self.bridge.read_buffer(info.session)
+                project = self.bridge.extract_project(buffer)
+                self.agents[info.session_id] = Agent(
+                    session_id=info.session_id,
+                    name=name,
+                    project=project,
+                )
+                await self.bridge.set_badge(info.session, name)
+            agent = self.agents[info.session_id]
+            buffer = await self.bridge.read_buffer(info.session)
+            old_state = agent.state
+            agent.task = self.bridge.extract_task(buffer) or agent.task
+            has_error = self.bridge.check_errors(buffer)
+            agent.state = self.bridge.detect_state(
+                is_outputting=False,
+                has_error=has_error,
+                is_running=True,
+            )
+            if agent.state != old_state:
+                self._trigger_glitch(agent.session_id)
+            r, g, b = STATE_RGB[agent.state]
+            await self.bridge.set_tab_color(info.session, r, g, b)
+
+        for sid in list(self.agents):
+            if sid not in seen:
+                old_state = self.agents[sid].state
+                self.agents[sid].state = AgentState.STOPPED
+                if old_state != AgentState.STOPPED:
+                    self._trigger_glitch(sid)
+
+        self.query_one(AgentList).set_agents(list(self.agents.values()))
+
+    def _tick_animation(self) -> None:
+        self.query_one(AgentList).refresh()
+
+    def _trigger_glitch(self, agent_id: str) -> None:
+        char_widgets = self.query_one(AgentList)._characters
+        if agent_id in char_widgets:
+            char_widgets[agent_id].glitching = True
+            if agent_id in self._glitch_timers:
+                self._glitch_timers[agent_id].stop()
+            self._glitch_timers[agent_id] = self.set_timer(
+                GLITCH_DURATION,
+                lambda aid=agent_id: self._end_glitch(aid),
+            )
+
+    def _end_glitch(self, agent_id: str) -> None:
+        char_widgets = self.query_one(AgentList)._characters
+        if agent_id in char_widgets:
+            char_widgets[agent_id].glitching = False
+
+    def action_move_up(self) -> None:
+        if self._overlay:
+            self._overlay.move_up()
+            self._overlay.refresh()
+        else:
+            self.query_one(AgentList).move_up()
+
+    def action_move_down(self) -> None:
+        if self._overlay:
+            self._overlay.move_down()
+            self._overlay.refresh()
+        else:
+            self.query_one(AgentList).move_down()
+
+    def action_open_menu(self) -> None:
+        if isinstance(self._overlay, ContextMenu):
+            result = self._overlay.select()
+            if result:
+                self._overlay.remove()
+                self._overlay = None
+                self.post_message(result)
+            else:
+                self._overlay.refresh()
+            return
+        if isinstance(self._overlay, TransferDialog):
+            result = self._overlay.select()
+            self._overlay.remove()
+            self._overlay = None
+            self.post_message(result)
+            return
+        agent = self.query_one(AgentList).get_selected()
+        if agent:
+            others = [a for a in self.agents.values() if a.session_id != agent.session_id]
+            menu = ContextMenu(agent, others)
+            self.mount(menu)
+            self._overlay = menu
+
+    def action_close_overlay(self) -> None:
+        if self._overlay:
+            self._overlay.remove()
+            self._overlay = None
+
+    async def on_context_menu_action_selected(self, event: ContextMenu.ActionSelected) -> None:
+        if event.action == "transfer" and event.target:
+            dialog = TransferDialog(event.agent, event.target)
+            self.mount(dialog)
+            self._overlay = dialog
+        elif event.action == "focus" and self.bridge:
+            pass
+        elif event.action == "role":
+            pass
+        elif event.action == "summary":
+            pass
+
+    async def on_transfer_dialog_mode_selected(self, event: TransferDialog.ModeSelected) -> None:
+        if not self.bridge or not self.context_engine:
+            return
+        source_session = None
+        target_session = None
+        for info in await self.bridge.scan_sessions():
+            if info.session_id == event.source.session_id:
+                source_session = info.session
+            if info.session_id == event.target.session_id:
+                target_session = info.session
+        if not source_session or not target_session:
+            return
+        buffer = await self.bridge.read_buffer(source_session)
+        payload = await self.context_engine.transfer(
+            event.source.name, buffer, event.mode
+        )
+        await self.bridge.send_text(target_session, payload + "\n")
+
+    def action_focus_agent(self) -> None:
+        agent = self.query_one(AgentList).get_selected()
+        if agent and self.bridge:
+            self.run_worker(self._focus_in_iterm(agent.session_id))
+
+    async def _focus_in_iterm(self, session_id: str) -> None:
+        if not self.bridge:
+            return
+        for info in await self.bridge.scan_sessions():
+            if info.session_id == session_id:
+                await info.session.async_activate()
+                break
+
+    def action_transfer_context(self) -> None:
+        self.action_open_menu()
+
+    def action_view_summary(self) -> None:
+        pass
+
+    async def action_refresh(self) -> None:
+        await self._scan_agents()

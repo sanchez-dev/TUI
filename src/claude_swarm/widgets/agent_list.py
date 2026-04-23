@@ -61,23 +61,23 @@ class AgentList(Widget):
 
             sel = "▸" if is_selected else " "
 
-            # Line 1: face (state color)
+            # Line 1: face + role
             l1 = Text()
             l1.append(f"{sel} {spinner} {face}", style=state_color)
+            if agent.role:
+                l1.append(f" {agent.role}", style="#d2a8ff")
             text.append_text(l1)
             text.append("\n")
 
-            # Line 2: name (unique agent color)
+            # Line 2: name
             l2 = Text()
             l2.append(f"  {agent.name}", style=f"bold {name_color}")
             text.append_text(l2)
             text.append("\n")
 
-            # Line 3: project + role + task
+            # Line 3: project + task
             l3 = Text()
             l3.append(f"  {agent.project}", style="dim")
-            if agent.role:
-                l3.append(f" {agent.role}", style="#d2a8ff")
             task = agent.display_task
             if task:
                 l3.append(f" {task}", style="dim italic")

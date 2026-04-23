@@ -11,6 +11,7 @@ class AgentList(Widget):
     DEFAULT_CSS = """
     AgentList {
         width: 100%;
+        max-width: 50;
         height: 100%;
     }
     """
@@ -41,7 +42,7 @@ class AgentList(Widget):
         text = Text()
         text.append("claude-swarm", style="dim")
         count = len(self.agents)
-        text.append(f"{'':>30}{count} agents\n\n", style="dim")
+        text.append(f"  {count} agents\n\n", style="dim")
 
         for i, agent in enumerate(self.agents):
             is_selected = i == self.selected_idx
@@ -61,30 +62,24 @@ class AgentList(Widget):
             line.append(sel_marker)
             line.append(f"{spinner} ", style=color)
             line.append(f"{agent.name}", style=f"bold {color}")
-            line.append(f"   {agent.project}", style="dim")
+            line.append(f"  {agent.project}", style="dim")
             if agent.role:
-                line.append(f"  {agent.role}", style="#d2a8ff")
-            padding = max(1, 40 - len(line.plain))
-            line.append(" " * padding)
-            line.append(f"{face}", style=color)
+                line.append(f" {agent.role}", style="#d2a8ff")
             text.append_text(line)
             text.append("\n")
 
             task = agent.display_task
             line2 = Text()
-            if task:
-                line2.append(f"    {task}", style="dim italic")
-                task_pad = max(1, 38 - len(task))
-                line2.append(" " * task_pad)
-            else:
-                line2.append(" " * 42)
+            line2.append(f"  {face}", style=color)
             line2.append("  ☖", style=color)
+            if task:
+                line2.append(f" {task}", style="dim italic")
             text.append_text(line2)
             text.append("\n")
 
-            text.append("──────────────────────────────────────────────\n", style="dim")
+            text.append("────────────────────────────────\n", style="dim")
 
-        text.append("q·quit  f·focus  c·ctx  r·refresh", style="dim")
+        text.append("q·quit f·focus c·ctx r·ref", style="dim")
         return text
 
     def move_up(self) -> None:

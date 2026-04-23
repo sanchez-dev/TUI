@@ -62,7 +62,7 @@ class ClaudeSwarmApp(App):
 
     def on_mount(self) -> None:
         self._animation_timer = self.set_interval(1 / ANIMATION_FPS, self._tick_animation)
-        self._scan_timer = self.set_interval(SCAN_INTERVAL, self._scan_agents)
+        self._scan_timer = self.set_interval(SCAN_INTERVAL, self._request_scan)
         self.run_worker(self._initial_scan())
 
     async def _initial_scan(self) -> None:
@@ -71,11 +71,14 @@ class ClaudeSwarmApp(App):
             connection = await iterm2.Connection.async_create()
             app = await iterm2.async_get_app(connection)
             self.bridge = ITermBridge(connection, app)
-            await self._scan_agents()
-        except Exception:
-            pass
+            await self._do_scan()
+        except Exception as e:
+            self.notify(f"iTerm2 API: {e}", severity="warning", timeout=5)
 
-    async def _scan_agents(self) -> None:
+    def _request_scan(self) -> None:
+        self.run_worker(self._do_scan())
+
+    async def _do_scan(self) -> None:
         if not self.bridge:
             return
         sessions = await self.bridge.scan_sessions()
@@ -229,4 +232,4 @@ class ClaudeSwarmApp(App):
         pass
 
     async def action_refresh(self) -> None:
-        await self._scan_agents()
+        await self._do_scan()

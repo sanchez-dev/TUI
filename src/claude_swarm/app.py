@@ -95,59 +95,67 @@ class ClaudeSwarmApp(App):
         if not self.bridge:
             return
         try:
-            # Refresh the app state to get current sessions
             import iterm2
             self.bridge.app = await iterm2.async_get_app(self.bridge.connection)
         except Exception:
             return
-        sessions = await self.bridge.scan_sessions()
-        seen = set()
-        for info in sessions:
-            seen.add(info.session_id)
-            if info.session_id not in self.agents:
+
+        # Build map of ALL live sessions in iTerm
+        all_sessions: dict[str, object] = {}
+        for window in self.bridge.app.windows:
+            for tab in window.tabs:
+                for session in tab.sessions:
+                    all_sessions[session.session_id] = session
+
+        # 1. Discover new Claude sessions (not yet tracked)
+        for sid, session in all_sessions.items():
+            if sid in self.agents:
+                continue  # Already tracked
+            if await self.bridge._is_claude_session(session):
                 name = self.name_pool.take()
                 if not name:
                     continue
-                project = await self.bridge.extract_project(info.session)
-                self.agents[info.session_id] = Agent(
-                    session_id=info.session_id,
+                project = await self.bridge.extract_project(session)
+                self.agents[sid] = Agent(
+                    session_id=sid,
                     name=name,
                     project=project,
                 )
-                # Set tab title with agent name
-                await self.bridge.set_tab_title(info.session, f"--[{name}]--")
-            agent = self.agents[info.session_id]
-            buffer = await self.bridge.read_buffer(info.session)
+                await self.bridge.set_tab_title(session, f"--[{name}]--")
+
+        # 2. Update all tracked agents
+        for sid, agent in list(self.agents.items()):
+            session = all_sessions.get(sid)
+            if not session:
+                # Session gone — remove agent
+                self.name_pool.release(agent.name)
+                self._prev_buffers.pop(sid, None)
+                chars = self.query_one(AgentList)._characters
+                chars.pop(sid, None)
+                del self.agents[sid]
+                continue
+
+            buffer = await self.bridge.read_buffer(session)
             old_state = agent.state
             agent.task = self.bridge.extract_task(buffer) or agent.task
-            has_error = self.bridge.check_errors(buffer)
             needs_permission = self.bridge.check_needs_permission(buffer)
-            prev = self._prev_buffers.get(info.session_id, "")
+            prev = self._prev_buffers.get(sid, "")
             is_outputting = buffer != prev and len(buffer) > 0
-            self._prev_buffers[info.session_id] = buffer
+            self._prev_buffers[sid] = buffer
             agent.state = self.bridge.detect_state(
                 is_outputting=is_outputting,
-                has_error=has_error,
+                has_error=False,
                 is_running=True,
                 needs_permission=needs_permission,
             )
             if agent.state != old_state:
-                self._trigger_glitch(agent.session_id)
-                if needs_permission:
+                self._trigger_glitch(sid)
+                if needs_permission and old_state != AgentState.BLOCKED:
                     self.bell()
                     self.notify(
-                        f"{agent.name} needs permission!",
+                        f"{agent.name} needs attention!",
                         severity="warning", timeout=5,
                     )
-
-        # Remove dead agents and return their names to the pool
-        for sid in list(self.agents):
-            if sid not in seen:
-                dead = self.agents.pop(sid)
-                self.name_pool.release(dead.name)
-                self._prev_buffers.pop(sid, None)
-                if sid in self.query_one(AgentList)._characters:
-                    del self.query_one(AgentList)._characters[sid]
 
         self.query_one(AgentList).set_agents(list(self.agents.values()))
 

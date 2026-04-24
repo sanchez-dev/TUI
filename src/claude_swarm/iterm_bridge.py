@@ -43,20 +43,27 @@ class ITermBridge:
             # Exclude ourselves
             if "claude-swarm" in name.lower() or "claude_swarm" in name.lower():
                 return False
-            # Already tagged by us — always a claude session
+            # Already tagged by us
             if "--[" in name and "]--" in name:
                 return True
-            # Check commandLine variable
-            try:
-                cmd = await session.async_get_variable("commandLine")
-                if cmd and "claude_swarm" in cmd.lower():
+            # Check multiple variables — commandLine can change with subprocesses
+            texts_to_check = [name]
+            for var in ("commandLine", "autoName", "terminalIconName"):
+                try:
+                    val = await session.async_get_variable(var)
+                    if val:
+                        texts_to_check.append(val)
+                except Exception:
+                    pass
+            # Exclude if any variable mentions claude_swarm
+            for text in texts_to_check:
+                if "claude_swarm" in text.lower():
                     return False
-                if cmd and "claude" in cmd.lower():
+            # Match if any variable mentions claude
+            for text in texts_to_check:
+                if "claude" in text.lower():
                     return True
-            except Exception:
-                pass
-            # Fallback: check session name
-            return "claude" in name.lower()
+            return False
         except Exception:
             return False
 
@@ -102,23 +109,24 @@ class ITermBridge:
                     task_lines.append(stripped)
         return " ".join(task_lines).strip() if task_lines else ""
 
-    def detect_state(
-        self, is_outputting: bool, has_error: bool, is_running: bool, needs_permission: bool
-    ) -> AgentState:
-        if not is_running:
-            return AgentState.STOPPED
-        if needs_permission or has_error:
+    def detect_state(self, buffer_text: str, needs_permission: bool) -> AgentState:
+        if needs_permission:
             return AgentState.BLOCKED
-        if is_outputting:
-            return AgentState.ACTIVE
-        return AgentState.IDLE
-
-    def check_errors(self, buffer_text: str) -> bool:
         clean = buffer_text.replace("\x00", "")
-        for pattern in ERROR_PATTERNS:
-            if re.search(pattern, clean):
-                return True
-        return False
+        last_lines = [l.strip() for l in clean.strip().split("\n") if l.strip()][-10:]
+        last_text = " ".join(last_lines)
+        # Agent is idle if showing empty prompt with "? for shortcuts"
+        if "? for shortcuts" in last_text:
+            return AgentState.IDLE
+        # Agent is idle if last meaningful line is just the ❯ prompt
+        for line in reversed(last_lines):
+            if line in ("❯", "❯\xa0", "❯ "):
+                return AgentState.IDLE
+            if line.startswith("────"):
+                continue
+            break
+        # Otherwise active (agent is producing output)
+        return AgentState.ACTIVE
 
     def check_needs_permission(self, buffer_text: str) -> bool:
         """Check if agent is waiting for user permission."""

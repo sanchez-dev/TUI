@@ -139,18 +139,10 @@ class ClaudeSwarmApp(App):
             old_state = agent.state
             agent.task = self.bridge.extract_task(buffer) or agent.task
             needs_permission = self.bridge.check_needs_permission(buffer)
-            prev = self._prev_buffers.get(sid, "")
-            is_outputting = buffer != prev and len(buffer) > 0
-            self._prev_buffers[sid] = buffer
-            agent.state = self.bridge.detect_state(
-                is_outputting=is_outputting,
-                has_error=False,
-                is_running=True,
-                needs_permission=needs_permission,
-            )
+            agent.state = self.bridge.detect_state(buffer, needs_permission)
             if agent.state != old_state:
                 self._trigger_glitch(sid)
-                if needs_permission and old_state != AgentState.BLOCKED:
+                if agent.state == AgentState.BLOCKED:
                     self.bell()
                     self.notify(
                         f"{agent.name} needs attention!",

@@ -53,27 +53,23 @@ async def test_read_task_from_buffer(mock_connection, mock_app):
 @pytest.mark.asyncio
 async def test_detect_active_state(mock_connection, mock_app):
     bridge = ITermBridge(mock_connection, mock_app)
-    state = bridge.detect_state(is_outputting=True, has_error=False, is_running=True, needs_permission=False)
+    buffer = "⏺ Working on something\n  Writing code..."
+    state = bridge.detect_state(buffer, needs_permission=False)
     from claude_swarm.models import AgentState
     assert state == AgentState.ACTIVE
 
 @pytest.mark.asyncio
 async def test_detect_idle_state(mock_connection, mock_app):
     bridge = ITermBridge(mock_connection, mock_app)
-    state = bridge.detect_state(is_outputting=False, has_error=False, is_running=True, needs_permission=False)
+    buffer = "some output\n────────────\n❯\n────────────\n  ? for shortcuts"
+    state = bridge.detect_state(buffer, needs_permission=False)
     from claude_swarm.models import AgentState
     assert state == AgentState.IDLE
 
 @pytest.mark.asyncio
 async def test_detect_blocked_state(mock_connection, mock_app):
     bridge = ITermBridge(mock_connection, mock_app)
-    state = bridge.detect_state(is_outputting=False, has_error=True, is_running=True, needs_permission=False)
+    buffer = "some output\nAllow once\nDeny"
+    state = bridge.detect_state(buffer, needs_permission=True)
     from claude_swarm.models import AgentState
     assert state == AgentState.BLOCKED
-
-@pytest.mark.asyncio
-async def test_detect_stopped_state(mock_connection, mock_app):
-    bridge = ITermBridge(mock_connection, mock_app)
-    state = bridge.detect_state(is_outputting=False, has_error=False, is_running=False, needs_permission=False)
-    from claude_swarm.models import AgentState
-    assert state == AgentState.STOPPED

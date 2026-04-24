@@ -36,7 +36,19 @@ class ITermBridge:
 
     async def _is_claude_session(self, session) -> bool:
         try:
+            # Check commandLine variable first (most reliable)
+            try:
+                cmd = await session.async_get_variable("commandLine")
+                if cmd and "claude_swarm" in cmd.lower():
+                    return False  # Exclude ourselves
+                if cmd and "claude" in cmd.lower():
+                    return True
+            except Exception:
+                pass
+            # Fallback: check session name
             name = session.name or ""
+            if "claude-swarm" in name.lower() or "claude_swarm" in name.lower():
+                return False
             return "claude" in name.lower()
         except Exception:
             return False

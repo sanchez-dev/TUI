@@ -38,39 +38,40 @@ class ITermBridge:
         self.app = app
 
     async def _is_claude_session(self, session) -> bool:
+        """Detect Claude Code by its unique terminal UI patterns."""
         try:
-            name = session.name or ""
             # Exclude ourselves
-            if "claude-swarm" in name.lower() or "claude_swarm" in name.lower():
+            name = session.name or ""
+            if "claude_swarm" in name.lower() or "claude-swarm" in name.lower():
                 return False
-            # Check multiple variables — commandLine can change with subprocesses
-            texts_to_check = [name]
-            for var in ("commandLine", "autoName", "terminalIconName"):
-                try:
-                    val = await session.async_get_variable(var)
-                    if val:
-                        texts_to_check.append(val)
-                except Exception:
-                    pass
-            # Exclude if any variable mentions claude_swarm
-            for text in texts_to_check:
-                if "claude_swarm" in text.lower():
-                    return False
-            # Match if any variable mentions claude
-            for text in texts_to_check:
-                if "claude" in text.lower():
-                    return True
-            # Fallback: check buffer for Claude Code UI patterns
             try:
-                buffer = await self.read_buffer(session)
-                clean = buffer.replace("\x00", "")
-                if "? for shortcuts" in clean or "⏵⏵" in clean or "⏺" in clean:
-                    return True
+                cmd = await session.async_get_variable("commandLine")
+                if cmd and "claude_swarm" in cmd.lower():
+                    return False
             except Exception:
                 pass
-            return False
+            # Read buffer and look for Claude Code UI fingerprints
+            buffer = await self.read_buffer(session)
+            return self._buffer_is_claude(buffer)
         except Exception:
             return False
+
+    def _buffer_is_claude(self, buffer_text: str) -> bool:
+        """Check if buffer contains Claude Code UI patterns."""
+        clean = buffer_text.replace("\x00", "")
+        # Claude Code unique patterns — no other terminal app uses these
+        patterns = [
+            "? for shortcuts",      # Idle prompt footer
+            "⏵⏵",                  # Accept edits indicator
+            "⏵⏵ accept edits",     # Accept edits full text
+            "esc to interrupt",     # Active agent footer
+            "shift+tab to cycle",   # Permission prompt
+            "Co-Authored-By: Claude", # Commit messages
+        ]
+        for p in patterns:
+            if p in clean:
+                return True
+        return False
 
     async def scan_sessions(self) -> list[SessionInfo]:
         results = []
@@ -115,22 +116,32 @@ class ITermBridge:
         return " ".join(task_lines).strip() if task_lines else ""
 
     def detect_state(self, buffer_text: str, needs_permission: bool) -> AgentState:
+        clean = buffer_text.replace("\x00", "")
+        last_lines = [l.strip() for l in clean.strip().split("\n") if l.strip()][-15:]
+        last_text = " ".join(last_lines)
+
+        # BLOCKED: agent needs user attention (permissions, accept edits)
         if needs_permission:
             return AgentState.BLOCKED
-        clean = buffer_text.replace("\x00", "")
-        last_lines = [l.strip() for l in clean.strip().split("\n") if l.strip()][-10:]
-        last_text = " ".join(last_lines)
-        # Agent is idle if showing empty prompt with "? for shortcuts"
+
+        # IDLE: agent is waiting for user input
+        # Claude Code shows "? for shortcuts" when waiting at the ❯ prompt
         if "? for shortcuts" in last_text:
             return AgentState.IDLE
-        # Agent is idle if last meaningful line is just the ❯ prompt
+
+        # ACTIVE: agent is working
+        # Claude Code shows "esc to interrupt" when actively processing
+        if "esc to interrupt" in last_text:
+            return AgentState.ACTIVE
+
+        # Fallback: check if last meaningful line is just the ❯ prompt
         for line in reversed(last_lines):
             if line in ("❯", "❯\xa0", "❯ "):
                 return AgentState.IDLE
             if line.startswith("────"):
                 continue
             break
-        # Otherwise active (agent is producing output)
+
         return AgentState.ACTIVE
 
     def check_needs_permission(self, buffer_text: str) -> bool:

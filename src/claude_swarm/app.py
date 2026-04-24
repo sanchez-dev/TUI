@@ -79,19 +79,12 @@ class ClaudeSwarmApp(App):
             connection = await iterm2.Connection.async_create()
             iterm_app = await iterm2.async_get_app(connection)
             self.bridge = ITermBridge(connection, iterm_app)
-            # Clean badges, tab colors, and custom titles from all sessions
-            for window in iterm_app.windows:
-                for tab in window.tabs:
-                    for session in tab.sessions:
-                        await self.bridge.set_badge(session, "")
-                        await self.bridge.clear_tab_color(session)
-                        await self.bridge.reset_tab_title(session)
             await self._do_scan()
         except Exception as e:
-            self.notify(f"iTerm2 API: {e}", severity="warning", timeout=5)
+            self.notify(f"iTerm2: {e}", severity="warning", timeout=10)
 
-    async def _request_scan(self) -> None:
-        await self._do_scan()
+    def _request_scan(self) -> None:
+        self.run_worker(self._do_scan())
 
     async def _do_scan(self) -> None:
         if not self.bridge:
@@ -116,18 +109,18 @@ class ClaudeSwarmApp(App):
                 continue  # Already tracked, don't re-verify
             if not await self.bridge._is_claude_session(session):
                 continue
-                name = self.name_pool.take()
-                if not name:
-                    continue
-                project = await self.bridge.extract_project(session)
-                self.agents[sid] = Agent(
-                    session_id=sid,
-                    name=name,
-                    project=project,
-                )
-                # Set badge with agent name and color
-                color = AGENT_COLORS.get(name, "#707b7c")
-                await self.bridge.set_badge(session, name, color)
+            name = self.name_pool.take()
+            if not name:
+                continue
+            project = await self.bridge.extract_project(session)
+            self.agents[sid] = Agent(
+                session_id=sid,
+                name=name,
+                project=project,
+            )
+            # Set badge with agent name and color
+            color = AGENT_COLORS.get(name, "#707b7c")
+            await self.bridge.set_badge(session, name, color)
 
         # 2. Update all tracked agents
         for sid, agent in list(self.agents.items()):

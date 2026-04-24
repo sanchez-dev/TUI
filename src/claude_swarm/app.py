@@ -55,6 +55,7 @@ class ClaudeSwarmApp(App):
         self._glitch_timers: dict[str, Timer] = {}
         self._prev_buffers: dict[str, str] = {}
         self._editing_role_agent: Agent | None = None
+        self._rejected_sessions: set[str] = set()  # Sessions we checked and were NOT claude
 
         api_key = os.environ.get("ANTHROPIC_API_KEY", "")
         if api_key:
@@ -108,11 +109,13 @@ class ClaudeSwarmApp(App):
                 for session in tab.sessions:
                     all_sessions[session.session_id] = session
 
-        # 1. Discover new Claude sessions (not yet tracked)
+        # 1. Discover new Claude sessions — re-check every scan because
+        # iTerm session names change dynamically with subprocesses
         for sid, session in all_sessions.items():
             if sid in self.agents:
-                continue  # Already tracked
-            if await self.bridge._is_claude_session(session):
+                continue  # Already tracked, don't re-verify
+            if not await self.bridge._is_claude_session(session):
+                continue
                 name = self.name_pool.take()
                 if not name:
                     continue

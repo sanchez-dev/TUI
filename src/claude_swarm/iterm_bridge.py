@@ -60,6 +60,14 @@ class ITermBridge:
             for text in texts_to_check:
                 if "claude" in text.lower():
                     return True
+            # Fallback: check buffer for Claude Code UI patterns
+            try:
+                buffer = await self.read_buffer(session)
+                clean = buffer.replace("\x00", "")
+                if "? for shortcuts" in clean or "⏵⏵" in clean or "⏺" in clean:
+                    return True
+            except Exception:
+                pass
             return False
         except Exception:
             return False

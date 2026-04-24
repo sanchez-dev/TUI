@@ -64,10 +64,10 @@ class ClaudeSwarmApp(App):
     def compose(self) -> ComposeResult:
         yield AgentList(self._anim)
 
-    def on_mount(self) -> None:
+    async def on_mount(self) -> None:
         self._animation_timer = self.set_interval(1 / ANIMATION_FPS, self._tick_animation)
         self._scan_timer = self.set_interval(SCAN_INTERVAL, self._request_scan)
-        self.run_worker(self._initial_scan())
+        await self._initial_scan()
         self.notify(
             "Tip: Set this as a Hotkey Window in iTerm for always-on-top",
             timeout=4,
@@ -77,10 +77,10 @@ class ClaudeSwarmApp(App):
         try:
             import iterm2
             connection = await iterm2.Connection.async_create()
-            app = await iterm2.async_get_app(connection)
-            self.bridge = ITermBridge(connection, app)
+            iterm_app = await iterm2.async_get_app(connection)
+            self.bridge = ITermBridge(connection, iterm_app)
             # Clean badges, tab colors, and custom titles from all sessions
-            for window in app.windows:
+            for window in iterm_app.windows:
                 for tab in window.tabs:
                     for session in tab.sessions:
                         await self.bridge.set_badge(session, "")
@@ -90,8 +90,8 @@ class ClaudeSwarmApp(App):
         except Exception as e:
             self.notify(f"iTerm2 API: {e}", severity="warning", timeout=5)
 
-    def _request_scan(self) -> None:
-        self.run_worker(self._do_scan())
+    async def _request_scan(self) -> None:
+        await self._do_scan()
 
     async def _do_scan(self) -> None:
         if not self.bridge:

@@ -78,12 +78,13 @@ class ClaudeSwarmApp(App):
             connection = await iterm2.Connection.async_create()
             app = await iterm2.async_get_app(connection)
             self.bridge = ITermBridge(connection, app)
-            # Clean badges and tab colors from all sessions
+            # Clean badges, tab colors, and custom titles from all sessions
             for window in app.windows:
                 for tab in window.tabs:
                     for session in tab.sessions:
                         await self.bridge.set_badge(session, "")
                         await self.bridge.clear_tab_color(session)
+                        await self.bridge.reset_tab_title(session)
             await self._do_scan()
         except Exception as e:
             self.notify(f"iTerm2 API: {e}", severity="warning", timeout=5)
@@ -121,7 +122,7 @@ class ClaudeSwarmApp(App):
                     name=name,
                     project=project,
                 )
-                await self.bridge.set_tab_title(session, f"--[{name}]--")
+                # Don't touch tab title — let iTerm manage it
 
         # 2. Update all tracked agents
         for sid, agent in list(self.agents.items()):
@@ -281,24 +282,9 @@ class ClaudeSwarmApp(App):
         if self._editing_role_agent:
             role = event.value.strip()
             self._editing_role_agent.role = role if role else None
-            # Update tab title with role
-            agent = self._editing_role_agent
-            if role:
-                title = f"--[{agent.name} · {role}]--"
-            else:
-                title = f"--[{agent.name}]--"
-            self.run_worker(self._update_tab_title(agent.session_id, title))
             self._editing_role_agent = None
         event.input.remove()
         self._overlay = None
-
-    async def _update_tab_title(self, session_id: str, title: str) -> None:
-        if not self.bridge:
-            return
-        for info in await self.bridge.scan_sessions():
-            if info.session_id == session_id:
-                await self.bridge.set_tab_title(info.session, title)
-                break
 
     def action_focus_agent(self) -> None:
         agent = self.query_one(AgentList).get_selected()

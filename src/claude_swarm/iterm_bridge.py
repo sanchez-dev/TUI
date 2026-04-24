@@ -43,9 +43,6 @@ class ITermBridge:
             # Exclude ourselves
             if "claude-swarm" in name.lower() or "claude_swarm" in name.lower():
                 return False
-            # Already tagged by us
-            if "--[" in name and "]--" in name:
-                return True
             # Check multiple variables — commandLine can change with subprocesses
             texts_to_check = [name]
             for var in ("commandLine", "autoName", "terminalIconName"):
@@ -157,6 +154,13 @@ class ITermBridge:
             profile.set_custom_window_title("")
             await session.async_set_profile_properties(profile)
             await session.async_set_name(title)
+        except Exception:
+            pass
+
+    async def reset_tab_title(self, session) -> None:
+        """Reset tab title to iTerm's automatic naming."""
+        try:
+            await session.async_set_name("")
         except Exception:
             pass
 

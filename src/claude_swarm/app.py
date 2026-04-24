@@ -108,8 +108,7 @@ class ClaudeSwarmApp(App):
                 name = self.name_pool.take()
                 if not name:
                     continue
-                buffer = await self.bridge.read_buffer(info.session)
-                project = self.bridge.extract_project(buffer)
+                project = await self.bridge.extract_project(info.session)
                 self.agents[info.session_id] = Agent(
                     session_id=info.session_id,
                     name=name,

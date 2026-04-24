@@ -65,26 +65,34 @@ class ITermBridge:
                         ))
         return results
 
-    def extract_project(self, buffer_text: str) -> str:
-        patterns = [
-            r"~/Projects/(\S+)",
-            r"~/(\S+)",
-            r"/Users/\w+/Projects/(\S+)",
-            r"/Users/\w+/(\S+)",
-        ]
-        for pattern in patterns:
-            match = re.search(pattern, buffer_text)
-            if match:
-                return match.group(1).rstrip("/%")
+    async def extract_project(self, session) -> str:
+        """Extract project name from iTerm session path variable."""
+        try:
+            path = await session.async_get_variable("path")
+            if path:
+                return path.rstrip("/").split("/")[-1]
+        except Exception:
+            pass
         return "unknown"
 
     def extract_task(self, buffer_text: str) -> str:
+        """Extract the last user message from Claude Code buffer."""
         lines = buffer_text.strip().split("\n")
-        for line in reversed(lines):
-            line = line.strip()
-            if line.startswith(">") or line.startswith("$"):
-                return line.lstrip(">$").strip()
-        return ""
+        collecting = False
+        task_lines = []
+        for line in lines:
+            stripped = line.strip()
+            # User prompt in Claude Code starts with ❯
+            if stripped.startswith("❯"):
+                collecting = True
+                task_lines = [stripped.lstrip("❯\xa0 ").strip()]
+            elif collecting:
+                # Stop at agent response or separator
+                if stripped.startswith("⏺") or stripped.startswith("────"):
+                    collecting = False
+                elif stripped:
+                    task_lines.append(stripped)
+        return " ".join(task_lines).strip() if task_lines else ""
 
     def detect_state(
         self, is_outputting: bool, has_error: bool, is_running: bool, needs_permission: bool

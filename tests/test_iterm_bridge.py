@@ -32,17 +32,20 @@ async def test_scan_finds_claude_sessions(mock_connection, mock_app):
         assert sessions[0].session_id == "session-1"
 
 @pytest.mark.asyncio
-async def test_read_project_from_buffer(mock_connection, mock_app):
+async def test_read_project_from_session(mock_connection, mock_app):
     bridge = ITermBridge(mock_connection, mock_app)
-    buffer_text = "user@mac ~/Projects/webapp %"
-    project = bridge.extract_project(buffer_text)
+    session = AsyncMock()
+    session.async_get_variable = AsyncMock(return_value="/Users/jose/Projects/webapp")
+    project = await bridge.extract_project(session)
     assert project == "webapp"
 
 @pytest.mark.asyncio
 async def test_read_task_from_buffer(mock_connection, mock_app):
     bridge = ITermBridge(mock_connection, mock_app)
-    buffer_text = """$ claude
-> Refactor the login component to use sessions
+    buffer_text = """some output
+❯ Refactor the login component to use sessions
+────────────────────────────
+⏺ Working on it...
 """
     task = bridge.extract_task(buffer_text)
     assert "Refactor the login component" in task

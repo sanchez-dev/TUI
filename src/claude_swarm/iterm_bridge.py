@@ -135,13 +135,18 @@ class ITermBridge:
                 return True
         return False
 
-    async def set_badge(self, session, text: str) -> None:
+    async def set_badge(self, session, text: str, hex_color: str = "") -> None:
         try:
-            from iterm2 import LocalWriteOnlyProfile
+            from iterm2 import LocalWriteOnlyProfile, Color
             profile = LocalWriteOnlyProfile()
             profile.set_badge_text(text)
-            profile.set_badge_max_width(0.15)
-            profile.set_badge_max_height(0.1)
+            profile.set_badge_max_width(0.3)
+            profile.set_badge_max_height(0.08)
+            if hex_color:
+                r = int(hex_color[1:3], 16)
+                g = int(hex_color[3:5], 16)
+                b = int(hex_color[5:7], 16)
+                profile.set_badge_color(Color(r, g, b, 255))
             await session.async_set_profile_properties(profile)
         except Exception:
             pass

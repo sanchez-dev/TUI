@@ -122,7 +122,9 @@ class ClaudeSwarmApp(App):
                     name=name,
                     project=project,
                 )
-                # Don't touch tab title — let iTerm manage it
+                # Set badge with agent name and color
+                color = AGENT_COLORS.get(name, "#707b7c")
+                await self.bridge.set_badge(session, name, color)
 
         # 2. Update all tracked agents
         for sid, agent in list(self.agents.items()):
@@ -282,9 +284,26 @@ class ClaudeSwarmApp(App):
         if self._editing_role_agent:
             role = event.value.strip()
             self._editing_role_agent.role = role if role else None
+            # Update badge with name + role
+            agent = self._editing_role_agent
+            badge = f"{agent.name}\n{role}" if role else agent.name
+            color = AGENT_COLORS.get(agent.name, "#707b7c")
+            self.run_worker(self._update_badge(agent.session_id, badge, color))
             self._editing_role_agent = None
         event.input.remove()
         self._overlay = None
+
+    async def _update_badge(self, session_id: str, text: str, color: str) -> None:
+        if not self.bridge:
+            return
+        all_sessions = {}
+        for window in self.bridge.app.windows:
+            for tab in window.tabs:
+                for session in tab.sessions:
+                    all_sessions[session.session_id] = session
+        session = all_sessions.get(session_id)
+        if session:
+            await self.bridge.set_badge(session, text, color)
 
     def action_focus_agent(self) -> None:
         agent = self.query_one(AgentList).get_selected()

@@ -22,6 +22,9 @@ PERMISSION_PATTERNS = [
     r"Allow once",
     r"Allow always",
     r"Deny",
+    r"accept edits",
+    r"shift\+tab to cycle",
+    r"Would you like me to",
 ]
 
 @dataclass
@@ -77,6 +80,7 @@ class ITermBridge:
 
     def extract_task(self, buffer_text: str) -> str:
         """Extract the last user message from Claude Code buffer."""
+        buffer_text = buffer_text.replace("\x00", "")
         lines = buffer_text.strip().split("\n")
         collecting = False
         task_lines = []
@@ -106,14 +110,17 @@ class ITermBridge:
         return AgentState.IDLE
 
     def check_errors(self, buffer_text: str) -> bool:
+        clean = buffer_text.replace("\x00", "")
         for pattern in ERROR_PATTERNS:
-            if re.search(pattern, buffer_text):
+            if re.search(pattern, clean):
                 return True
         return False
 
     def check_needs_permission(self, buffer_text: str) -> bool:
         """Check if agent is waiting for user permission."""
-        last_lines = "\n".join(buffer_text.strip().split("\n")[-15:])
+        # Clean null bytes that iTerm injects between characters
+        clean = buffer_text.replace("\x00", "")
+        last_lines = "\n".join(clean.strip().split("\n")[-20:])
         for pattern in PERMISSION_PATTERNS:
             if re.search(pattern, last_lines, re.IGNORECASE):
                 return True

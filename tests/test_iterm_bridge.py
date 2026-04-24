@@ -56,7 +56,7 @@ async def test_detect_active_state(mock_connection, mock_app):
     buffer = "⏺ Working on something\n  Writing code..."
     state = bridge.detect_state(buffer, needs_permission=False)
     from claude_swarm.models import AgentState
-    assert state == AgentState.ACTIVE
+    assert state == AgentState.RUNNING
 
 @pytest.mark.asyncio
 async def test_detect_idle_state(mock_connection, mock_app):

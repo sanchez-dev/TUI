@@ -2,21 +2,21 @@ import random
 from claude_swarm.models import AgentState
 
 FACE_FRAMES = {
-    AgentState.ACTIVE: ["(•_•)", "(°_°)"],
+    AgentState.RUNNING: ["(•_•)", "(°_°)"],
     AgentState.IDLE: ["(z_z)", "(Z_Z)"],
     AgentState.BLOCKED: ["(!_!)", "(!!_!!)", "(!!!_!!!)", "(!!_!!)", "(!_!)"],
     AgentState.STOPPED: ["(x_x)"],
 }
 
 SPINNER_FRAMES = {
-    AgentState.ACTIVE: list("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"),
+    AgentState.RUNNING: list("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"),
     AgentState.IDLE: ["◇"],
     AgentState.BLOCKED: ["✖"],
     AgentState.STOPPED: ["○"],
 }
 
 BODY_FRAMES = {
-    AgentState.ACTIVE: ["|", "/", "—", "\\"],
+    AgentState.RUNNING: ["|", "/", "—", "\\"],
     AgentState.IDLE: ["Z", "z"],
     AgentState.BLOCKED: ["!", "!!", "!!!", "!!", "!"],
     AgentState.STOPPED: ["."],

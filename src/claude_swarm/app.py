@@ -13,12 +13,12 @@ from claude_swarm.widgets.context_menu import ContextMenu
 from claude_swarm.widgets.transfer_dialog import TransferDialog
 
 ANIMATION_FPS = 4
-SCAN_INTERVAL = 2
+SCAN_INTERVAL = 1
 GLITCH_DURATION = 1.0
 
 STATE_RGB = {
-    AgentState.ACTIVE: (74, 222, 128),
-    AgentState.IDLE: (251, 191, 36),
+    AgentState.RUNNING: (74, 222, 128),
+    AgentState.IDLE: (107, 123, 141),
     AgentState.BLOCKED: (248, 113, 113),
     AgentState.STOPPED: (107, 114, 128),
 }
@@ -54,6 +54,8 @@ class ClaudeSwarmApp(App):
         self._scan_timer: Timer | None = None
         self._glitch_timers: dict[str, Timer] = {}
         self._prev_buffers: dict[str, str] = {}
+        self._stable_counts: dict[str, int] = {}  # Consecutive scans with same buffer
+        self._stopped_timers: dict[str, Timer] = {}  # Auto-remove after 20s
         self._editing_role_agent: Agent | None = None
         self._rejected_sessions: set[str] = set()  # Sessions we checked and were NOT claude
 
@@ -65,6 +67,14 @@ class ClaudeSwarmApp(App):
         yield AgentList(self._anim)
 
     async def on_mount(self) -> None:
+        self.title = "Crew"
+        # Set iTerm tab title and color to blend with UI background
+        import sys
+        sys.stdout.write("\033]0;Crew\007")
+        sys.stdout.write("\033]6;1;bg;red;brightness;12\007")
+        sys.stdout.write("\033]6;1;bg;green;brightness;17\007")
+        sys.stdout.write("\033]6;1;bg;blue;brightness;24\007")
+        sys.stdout.flush()
         self._animation_timer = self.set_interval(1 / ANIMATION_FPS, self._tick_animation)
         self._scan_timer = self.set_interval(SCAN_INTERVAL, self._request_scan)
         await self._initial_scan()
@@ -123,23 +133,46 @@ class ClaudeSwarmApp(App):
             await self.bridge.set_badge(session, name, color)
 
         # 2. Update all tracked agents
+        any_changed = False
         for sid, agent in list(self.agents.items()):
             session = all_sessions.get(sid)
             if not session:
-                # Session gone — remove agent
-                self.name_pool.release(agent.name)
-                self._prev_buffers.pop(sid, None)
-                chars = self.query_one(AgentList)._characters
-                chars.pop(sid, None)
-                del self.agents[sid]
+                # Session gone — remove immediately
+                if sid in self._stopped_timers:
+                    self._stopped_timers[sid].stop()
+                self._remove_agent(sid)
+                any_changed = True
                 continue
 
             buffer = await self.bridge.read_buffer(session)
             old_state = agent.state
+
+            # Claude exited but terminal still open
+            if not self.bridge._buffer_is_claude(buffer):
+                if old_state != AgentState.STOPPED:
+                    agent.state = AgentState.STOPPED
+                    any_changed = True
+                    self._trigger_glitch(sid)
+                    # Auto-remove after 20 seconds
+                    self._stopped_timers[sid] = self.set_timer(
+                        20, lambda s=sid: self._remove_agent(s)
+                    )
+                continue
+
+            # Track buffer stability (consecutive unchanged scans)
+            buffer_changed = buffer != self._prev_buffers.get(sid)
+            if buffer_changed:
+                self._stable_counts[sid] = 0
+                self._prev_buffers[sid] = buffer
+            else:
+                self._stable_counts[sid] = self._stable_counts.get(sid, 0) + 1
             agent.task = self.bridge.extract_task(buffer) or agent.task
             needs_permission = self.bridge.check_needs_permission(buffer)
-            agent.state = self.bridge.detect_state(buffer, needs_permission)
+            stable = self._stable_counts.get(sid, 0)
+            agent.state = self.bridge.detect_state(buffer, needs_permission, stable)
+
             if agent.state != old_state:
+                any_changed = True
                 self._trigger_glitch(sid)
                 if agent.state == AgentState.BLOCKED:
                     self.bell()
@@ -148,7 +181,10 @@ class ClaudeSwarmApp(App):
                         severity="warning", timeout=5,
                     )
 
-        self.query_one(AgentList).set_agents(list(self.agents.values()))
+        agent_list = self.query_one(AgentList)
+        agent_list.set_agents(list(self.agents.values()))
+        if any_changed:
+            agent_list.refresh()
 
     def _tick_animation(self) -> None:
         self.query_one(AgentList).refresh()
@@ -168,6 +204,32 @@ class ClaudeSwarmApp(App):
         char_widgets = self.query_one(AgentList)._characters
         if agent_id in char_widgets:
             char_widgets[agent_id].glitching = False
+
+    def _remove_agent(self, sid: str) -> None:
+        if sid not in self.agents:
+            return
+        # Clear badge from iTerm panel
+        self.run_worker(self._clear_badge_for_session(sid))
+        self.name_pool.release(self.agents[sid].name)
+        self._prev_buffers.pop(sid, None)
+        self._stable_counts.pop(sid, None)
+        self._stopped_timers.pop(sid, None)
+        chars = self.query_one(AgentList)._characters
+        chars.pop(sid, None)
+        del self.agents[sid]
+        agent_list = self.query_one(AgentList)
+        agent_list.set_agents(list(self.agents.values()))
+        agent_list.refresh()
+
+    async def _clear_badge_for_session(self, sid: str) -> None:
+        if not self.bridge:
+            return
+        for window in self.bridge.app.windows:
+            for tab in window.tabs:
+                for session in tab.sessions:
+                    if session.session_id == sid:
+                        await self.bridge.clear_badge(session)
+                        return
 
     def action_move_up(self) -> None:
         if self._overlay:
@@ -288,6 +350,10 @@ class ClaudeSwarmApp(App):
             self._editing_role_agent = None
         event.input.remove()
         self._overlay = None
+        # Push role change to UI immediately
+        agent_list = self.query_one(AgentList)
+        agent_list.set_agents(list(self.agents.values()))
+        agent_list.refresh()
 
     async def _update_badge(self, session_id: str, text: str, color: str) -> None:
         if not self.bridge:

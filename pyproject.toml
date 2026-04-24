@@ -3,10 +3,27 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "claude-swarm"
+name = "crew-tui"
 version = "0.1.0"
-description = "TUI control panel for multiple Claude Code agents in iTerm2"
+description = "Floating TUI control panel for managing multiple Claude Code agents in iTerm2"
+readme = "README.md"
+license = "MIT"
 requires-python = ">=3.12"
+authors = [
+    { name = "Jose Sanchez" },
+]
+keywords = ["claude", "iterm2", "tui", "agents", "terminal"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development :: User Interfaces",
+]
 dependencies = [
     "textual>=0.85.0",
     "iterm2>=2.7",
@@ -14,11 +31,11 @@ dependencies = [
 ]
 
 [project.scripts]
-claude-swarm = "claude_swarm.__main__:main"
+crew = "claude_swarm.__main__:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 asyncio_mode = "auto"
-
-[project.optional-dependencies]
-dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]

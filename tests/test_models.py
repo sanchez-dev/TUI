@@ -12,7 +12,7 @@ def test_agent_creation():
     assert agent.task is None
 
 def test_agent_state_enum():
-    assert AgentState.ACTIVE.value == "active"
+    assert AgentState.RUNNING.value == "running"
     assert AgentState.IDLE.value == "idle"
     assert AgentState.BLOCKED.value == "blocked"
     assert AgentState.STOPPED.value == "stopped"
@@ -26,10 +26,10 @@ def test_agent_task_truncation():
 
 def test_agent_color():
     agent = Agent(session_id="s1", name="Crash Override", project="x")
-    agent.state = AgentState.ACTIVE
+    agent.state = AgentState.RUNNING
     assert agent.color == "#3fb950"
     agent.state = AgentState.IDLE
-    assert agent.color == "#f0883e"
+    assert agent.color == "#6B7B8D"
     agent.state = AgentState.BLOCKED
     assert agent.color == "#f85149"
     agent.state = AgentState.STOPPED

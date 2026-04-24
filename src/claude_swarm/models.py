@@ -3,15 +3,15 @@ from enum import Enum
 
 
 class AgentState(Enum):
-    ACTIVE = "active"
+    RUNNING = "running"
     IDLE = "idle"
     BLOCKED = "blocked"
     STOPPED = "stopped"
 
 
 STATE_COLORS = {
-    AgentState.ACTIVE: "#3fb950",
-    AgentState.IDLE: "#f0883e",
+    AgentState.RUNNING: "#3fb950",
+    AgentState.IDLE: "#6B7B8D",
     AgentState.BLOCKED: "#f85149",
     AgentState.STOPPED: "#484f58",
 }
